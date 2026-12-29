@@ -80,7 +80,7 @@ function conflict(){
 }
 function render(){
  if(!data)return
- document.querySelectorAll('nav a').forEach((a,i)=>a.classList.toggle('on',Boolean(i)===editing()))
+ document.querySelectorAll('nav a').forEach((a,i)=>{const active=i===(editing()?1:0);a.classList.toggle('on',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})
  if(editing())return form(index(),data[keys[index()]])
  const i=index()
  box.innerHTML=dayTabs(i,'home')+timeline(data[keys[i]],i)
