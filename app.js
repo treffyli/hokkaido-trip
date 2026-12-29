@@ -15,11 +15,20 @@ const editing=()=>current.startsWith('#edit')
 const link=(url,t)=>/^https:\/\//i.test(url)?`<a rel="noopener noreferrer" target="_blank" href="${esc(url)}">${esc(t)} ↗</a>`:esc(t)
 const maps=(t,url)=>!t?esc('—'):link(url,t)
 const events=d=>Object.values(d.events||{}).filter(Boolean)
+const categories=['活動','景點','餐飲']
+const optionals=d=>Object.values(d.optionals||{}).filter(Boolean)
+function optionalRows(d){
+ const rows=optionals(d)
+ return rows.length?rows.map(v=>`<div class="event optional-row"><span class="optional-category">${esc(categories.includes(v.category)?v.category:'活動')}</span> <strong>${maps(v.name,v.map)}</strong></div>`).join(''):'<p class="muted">暫未有可選項目</p>'
+}
+function optionalPanel(d,i){
+ return `<section class="panel lodging optional-panel"><div class="head"><h3>Optional 活動／景點／餐飲</h3><a href="#edit/${i}" aria-label="編輯可選項目">✎ 編輯</a></div>${optionalRows(d)}</section>`
+}
 function card(d,i){
 return `<article class="card"><div class="head"><div><small>DAY 0${i+1}　${date(i)}</small><h3>${esc(d.title)}</h3></div><a href="#edit/${i}">編輯 ›</a></div>
 <div class="rows"><span>時段</span><span>行程</span><span>餐飲</span>${[['早上','am','breakfast'],['中午','noon','lunch'],['晚上','pm','dinner']].map(([t,a,b])=>`<span>${t}</span><div>${maps(d[a],d[a+'Map'])}</div><div>${maps(d[b],d[b+'Map'])}</div>`).join('')}</div>
 <div class="stay">住宿　${maps(d.hotel,d.hotelMap)}</div><p class="muted">${esc(d.note)}</p>
-${events(d).map(v=>`<div class="event"><time>${esc(v.time)}</time> ${maps(v.name,v.map)}${v.url?link(v.url,'官網'):''}<p>${esc(v.desc)}</p><p class="${/休館|改期|取消/.test(v.tip)?'alert':'muted'}">${esc(v.tip)}</p></div>`).join('')}</article>`
+${events(d).map(v=>`<div class="event"><time>${esc(v.time)}</time> ${maps(v.name,v.map)}${v.url?link(v.url,'官網'):''}<p>${esc(v.desc)}</p><p class="${/休館|改期|取消/.test(v.tip)?'alert':'muted'}">${esc(v.tip)}</p></div>`).join('')}<div class="event"><h3>Optional 活動／景點／餐飲</h3>${optionalRows(d)}</div></article>`
 }
 function dayTabs(i,mode){
  return `<div class="days" aria-label="選擇日期">${keys.map((k,n)=>`<a href="#${mode}/${n}" class="${n===i?'on':''}" ${n===i?'aria-current="page"':''}><strong>1/${17+n}</strong> <span>週${'日一二三四五六'[n]}</span><small>${esc(data[k].title)}</small></a>`).join('')}</div>`
@@ -30,11 +39,14 @@ function timeline(d,i){
  <div class="detail-layout"><div class="panel timeline"><div class="panel-title"><h3>▤ 行程時間表</h3><a class="soft-button" href="#edit/${i}">＋ 編輯行程</a></div>
  ${slot('早上',d.am,d.breakfast,'☀',d.amMap,d.breakfastMap)}${slot('中午',d.noon,d.lunch,'🍴',d.noonMap,d.lunchMap)}${slot('晚上',d.pm,d.dinner,'☾',d.pmMap,d.dinnerMap)}
  ${events(d).length?`<div class="event-list"><h3>景點及活動</h3>${events(d).map(v=>`<div class="event"><time>${esc(v.time||'待定')}</time> ${maps(v.name,v.map)} ${v.url?link(v.url,'官網'):''}<p>${esc(v.desc)}</p>${v.tip?`<p class="${/休館|改期|取消/.test(v.tip)?'alert':'muted'}">${esc(v.tip)}</p>`:''}</div>`).join('')}</div>`:''}</div>
- <aside><section class="panel lodging"><h3>▣ 住宿</h3><p>${maps(d.hotel,d.hotelMap)}</p></section>${d.note?`<section class="panel lodging"><h3>備註</h3><p>${esc(d.note)}</p></section>`:''}</aside></div>`
+ <aside><section class="panel lodging"><h3>▣ 住宿</h3><p>${maps(d.hotel,d.hotelMap)}</p></section>${optionalPanel(d,i)}${d.note?`<section class="panel lodging"><h3>備註</h3><p>${esc(d.note)}</p></section>`:''}</aside></div>`
 }
 const labels={title:'當日主題',hotel:'住宿',am:'早上',breakfast:'早餐',noon:'中午',lunch:'午餐',pm:'晚上',dinner:'晚餐',note:'備註',hotelMap:'住宿地圖連結',amMap:'早上目的地地圖連結',breakfastMap:'早餐地圖連結',noonMap:'中午目的地地圖連結',lunchMap:'午餐地圖連結',pmMap:'晚上目的地地圖連結',dinnerMap:'晚餐地圖連結',time:'集合時間（日本）',name:'景點或活動',desc:'安排／場次',tip:'提醒',map:'地圖連結',url:'官方連結'}
 const isLinkField=k=>k==='url'||k==='map'||k.endsWith('Map')
 function input(k,o){return `<label class="${['title','note'].includes(k)?'wide':''}">${labels[k]}<input name="${k}" maxlength="${isLinkField(k)?1200:300}" ${['name','title'].includes(k)?'required':''} type="${k==='time'?'time':isLinkField(k)?'url':'text'}" value="${esc(o[k])}"></label>`}
+function optionalBlock(o){
+ return `<fieldset><legend>可選項目</legend><div class="fields"><label>類別<select name="category" required>${categories.map(c=>`<option value="${c}" ${(o.category||'活動')===c?'selected':''}>${c}</option>`).join('')}</select></label><label>名稱<input name="name" maxlength="300" required value="${esc(o.name)}"></label>${input('map',o)}</div><button type="button" data-step="-1">上移 ↑</button><button type="button" data-step="1">下移 ↓</button><button type="button" class="danger" data-del>移除項目</button></fieldset>`
+}
 function eventBlock(o){return `<fieldset><legend>活動</legend><div class="fields">${['name','time','desc','tip','map','url'].map(k=>input(k,o)).join('')}</div><button type="button" data-step="-1">上移 ↑</button><button type="button" data-step="1">下移 ↓</button><button type="button" class="danger" data-del>移除活動</button></fieldset>`}
 const fields=['title','hotel','hotelMap','am','amMap','breakfast','breakfastMap','noon','noonMap','lunch','lunchMap','pm','pmMap','dinner','dinnerMap','note']
 function form(i,d){
@@ -44,25 +56,32 @@ function form(i,d){
 <form id="editor" class="panel"><h3>目的地、住宿及餐飲</h3><p class="muted">地圖連結可留空；只會顯示已輸入的網址。</p><div class="fields">${fields.map(k=>input(k,d)).join('')}</div>
 <div class="head"><h3>景點及集合時間</h3><button type="button" id="add">＋ 新增活動</button></div>
 <div id="items">${events(d).map(eventBlock).join('')}</div>
+<div class="head"><h3>Optional 活動／景點／餐飲</h3><button type="button" id="addOptional">＋ 新增可選項目</button></div>
+<div id="optionalItems">${optionals(d).map(optionalBlock).join('')}</div>
 <div id="conflict"></div><div class="actions"><span class="muted" id="state">未有改動</span><button type="button" id="reset">還原</button><button class="primary" id="submit">儲存行程</button></div></form>`
- const f=$('#editor'),items=$('#items')
+ const f=$('#editor'),items=$('#items'),optionalItems=$('#optionalItems')
  const changed=()=>{dirty=true;$('#state').textContent='尚未儲存'}
- f.oninput=changed
- $('#add').onclick=()=>{items.insertAdjacentHTML('beforeend',eventBlock({}));items.lastElementChild.querySelector('input').focus();changed()}
- items.onclick=e=>{let b=e.target,el=b.closest('fieldset');if(!el||b.tagName!=='BUTTON')return
- if(b.hasAttribute('data-del')){if(!confirm('移除呢項活動？儲存後生效。'))return;el.remove()}
- else if(b.dataset.step==='-1'&&el.previousElementSibling)items.insertBefore(el,el.previousElementSibling)
- else if(b.dataset.step==='1'&&el.nextElementSibling)items.insertBefore(el.nextElementSibling,el)
+ f.oninput=changed;f.onchange=changed
+ function bindItems(list,add,block){
+ $(add).onclick=()=>{list.insertAdjacentHTML('beforeend',block({}));list.lastElementChild.querySelector('input').focus();changed()}
+ list.onclick=e=>{let b=e.target,el=b.closest('fieldset');if(!el||b.tagName!=='BUTTON')return
+ if(b.hasAttribute('data-del')){if(!confirm('移除呢個項目？儲存後生效。'))return;el.remove()}
+ else if(b.dataset.step==='-1'&&el.previousElementSibling)list.insertBefore(el,el.previousElementSibling)
+ else if(b.dataset.step==='1'&&el.nextElementSibling)list.insertBefore(el.nextElementSibling,el)
  else return;changed()}
+ }
+ bindItems(items,'#add',eventBlock)
+ bindItems(optionalItems,'#addOptional',optionalBlock)
  $('#reset').onclick=()=>{if(!dirty||confirm('放棄未儲存嘅內容？')){dirty=false;render()}}
  f.onsubmit=async e=>{
  e.preventDefault();if(busy)return
  if(!connected)return toast('尚未連線。請保留頁面並於連線後再儲存。')
  const day=Object.fromEntries(fields.map(k=>[k,f.elements.namedItem(k).value.trim()]))
  day.events=Array.from(items.children,el=>Object.fromEntries(Array.from(el.querySelectorAll('input'),a=>[a.name,a.value.trim()])))
- if(!day.title||day.events.some(v=>!v.name))return toast('請填寫主題及活動名稱')
- if(fields.filter(isLinkField).some(k=>day[k]&&!/^https:\/\//i.test(day[k]))||day.events.some(v=>[v.map,v.url].some(u=>u&&!/^https:\/\//i.test(u))))return toast('請用 https 網址')
- if(day.events.length>40)return toast('每日最多 40 項活動')
+ day.optionals=Array.from(optionalItems.children,el=>Object.fromEntries(Array.from(el.querySelectorAll('input,select'),a=>[a.name,a.value.trim()])))
+ if(!day.title||day.events.some(v=>!v.name)||day.optionals.some(v=>!v.name||!categories.includes(v.category)))return toast('請填寫主題、項目名稱及有效類別')
+ if(fields.filter(isLinkField).some(k=>day[k]&&!/^https:\/\//i.test(day[k]))||day.events.some(v=>[v.map,v.url].some(u=>u&&!/^https:\/\//i.test(u)))||day.optionals.some(v=>v.map&&!/^https:\/\//i.test(v.map)))return toast('請用 https 網址')
+ if(day.events.length>40||day.optionals.length>40)return toast('每日各最多 40 項活動及可選項目')
  day.rev=base+1
  const k=keys[i]
  if(data[k].rev!==base)return conflict()
