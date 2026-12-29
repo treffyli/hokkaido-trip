@@ -1,0 +1,1 @@
+window.tripConfig = null;
