@@ -4,7 +4,7 @@ const keys=Array.from({length:7},(_,i)=>'d'+i), date=i=>`1 月 ${17+i} 日（${'
 let data,save,base,dirty=false,busy=false,current=location.hash,timer,connected=false
 function toast(t){$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',3600)}
 function download(x){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'}));a.download='Hokkaido-2027.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-backup.onclick=()=>download(data)
+backup.onclick=()=>download({days:data})
 $('#share').onclick=async()=>{const url=location.origin+location.pathname+'#home/'+index();try{if(navigator.share){await navigator.share({title:'北海道自駕滑雪之旅',url})}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('已複製行程連結')}else{prompt('複製行程連結',url)}}catch(e){if(e.name!=='AbortError')prompt('複製行程連結',url)}}
 const index=()=>Number(/^#(?:home|edit)\/([0-6])$/.exec(current)?.[1]||0)
 const editing=()=>current.startsWith('#edit')
@@ -116,7 +116,7 @@ async function start(){
  gate.querySelector('input').onchange=async e=>{
  const file=e.target.files[0];if(!file)return
  try{
- const x=JSON.parse(await file.text())
+ const imported=JSON.parse(await file.text()),x=imported.days||imported
  if(!keys.every(k=>typeof x[k]?.title==="string"&&Number.isInteger(x[k]?.rev)))throw Error()
  const key='hokkaido.preview.v3.'+location.pathname
  try{localStorage.setItem(key,JSON.stringify(x))}catch{}
@@ -125,26 +125,24 @@ async function start(){
  }
  return}
  const root='https://www.gstatic.com/firebasejs/11.10.0/firebase-'
- const [A,U,D]=await Promise.all(['app','auth','database'].map(k=>import(root+k+'.js')))
- const app=A.initializeApp(window.tripConfig),auth=U.getAuth(app),db=D.getDatabase(app)
- let stop=()=>{}
- U.onAuthStateChanged(auth,user=>{
- stop();data=null;box.innerHTML='';dirty=false;backup.hidden=true;gate.innerHTML='';$('#exit').hidden=!user
- if(!user){
- sync.textContent='同行成員登入'
- gate.innerHTML='<form class="panel"><h2>登入行程</h2><label>電郵<input type="email" autocomplete="username" required></label><label>密碼<input type="password" required autocomplete="current-password"></label><button class="primary">登入</button></form>'
- gate.firstChild.onsubmit=async e=>{e.preventDefault();const f=e.target;try{await U.signInWithEmailAndPassword(auth,f[0].value.trim(),f[1].value)}catch{toast('無法登入，請核對帳戶及網絡')}}
- return}
- $('#exit').onclick=()=>{if(!dirty||confirm('放棄改動並登出？'))U.signOut(auth)}
- const online=D.onValue(D.ref(db,'.info/connected'),s=>status(s.val()===true,'● 即時連線　'+user.email))
- const watch=D.onValue(D.ref(db,'days'),s=>receive(s.val()),()=>{online();data=null;backup.hidden=true;box.innerHTML='';sync.textContent='未獲行程權限，請核對成員 UID'})
- stop=()=>{online();watch()}
+ const [A,D]=await Promise.all(['app','database'].map(k=>import(root+k+'.js')))
+ const app=A.initializeApp(window.tripConfig),db=D.getDatabase(app)
+ $('#exit').hidden=true
+ gate.innerHTML=''
+ let online=false,readable=false
+ const updateStatus=()=>{if(!readable){connected=false;return}status(online,'● 即時連線 · 免登入共用')}
  save=async(k,d,v)=>{
  const ref=D.ref(db,'days/'+k)
  const result=await D.runTransaction(ref,old=>old?.rev===v?d:undefined,{applyLocally:false})
  if(!result.committed)receive((await D.get(D.ref(db,'days'))).val())
  return result.committed
  }
- })
+ D.onValue(D.ref(db,'.info/connected'),s=>{online=s.val()===true;updateStatus()})
+ D.onValue(D.ref(db,'days'),s=>{
+ const x=s.val()
+ readable=!!x&&keys.every(k=>x[k]?.rev)
+ if(!readable){connected=false;receive(x);return}
+ receive(x);updateStatus()
+ },()=>{readable=false;connected=false;sync.textContent='無法讀取行程，請核對 Firebase 資料庫及 Rules 設定'})
 }
 start().catch(()=>sync.textContent='未能載入服務，請核對網絡及 Firebase 設定')
