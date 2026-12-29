@@ -5,41 +5,43 @@ let data,save,base,dirty=false,busy=false,current=location.hash,timer,connected=
 function toast(t){$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',3600)}
 function download(x){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(x,null,2)],{type:'application/json'}));a.download='Hokkaido-2027.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 backup.onclick=()=>download({days:data})
-$('#share').onclick=async()=>{const url=location.origin+location.pathname+'#home/'+index();try{if(navigator.share){await navigator.share({title:'北海道自駕滑雪之旅',url})}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('已複製行程連結')}else{prompt('複製行程連結',url)}}catch(e){if(e.name!=='AbortError')prompt('複製行程連結',url)}}
-const index=()=>Number(/^#(?:home|edit)\/([0-6])$/.exec(current)?.[1]||0)
+$('#share').onclick=async()=>{const url=location.origin+location.pathname+'#home/'+index();try{if(navigator.share){await navigator.share({title:'去到北海道🇯🇵 玩乜L嘢好🏂',url})}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('已複製行程連結')}else{prompt('複製行程連結',url)}}catch(e){if(e.name!=='AbortError')prompt('複製行程連結',url)}}
+function defaultDay(now=new Date()){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]))
+ return Math.max(0,Math.min(6,Math.round((Date.UTC(+parts.year,+parts.month-1,+parts.day)-Date.UTC(2027,0,17))/86400000)))
+}
+const index=()=>Number(/^#(?:home|edit)\/([0-6])$/.exec(current)?.[1]??defaultDay())
 const editing=()=>current.startsWith('#edit')
 const link=(url,t)=>/^https:\/\//i.test(url)?`<a rel="noopener noreferrer" target="_blank" href="${esc(url)}">${esc(t)} ↗</a>`:esc(t)
-const maps=(t,url)=>!t||['待定','—','退房日'].includes(t)?esc(t||'—'):link(url||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('北海道 '+t),t)
+const maps=(t,url)=>!t?esc('—'):link(url,t)
 const events=d=>Object.values(d.events||{}).filter(Boolean)
 function card(d,i){
 return `<article class="card"><div class="head"><div><small>DAY 0${i+1}　${date(i)}</small><h3>${esc(d.title)}</h3></div><a href="#edit/${i}">編輯 ›</a></div>
-<div class="rows"><span>時段</span><span>行程</span><span>餐飲</span>${[['早上','am','breakfast'],['中午','noon','lunch'],['晚上','pm','dinner']].map(([t,a,b])=>`<span>${t}</span><div>${esc(d[a])}</div><div>${maps(d[b])}</div>`).join('')}</div>
-<div class="stay">住宿　${esc(d.hotel)}</div><p class="muted">${esc(d.note)}</p>
+<div class="rows"><span>時段</span><span>行程</span><span>餐飲</span>${[['早上','am','breakfast'],['中午','noon','lunch'],['晚上','pm','dinner']].map(([t,a,b])=>`<span>${t}</span><div>${maps(d[a],d[a+'Map'])}</div><div>${maps(d[b],d[b+'Map'])}</div>`).join('')}</div>
+<div class="stay">住宿　${maps(d.hotel,d.hotelMap)}</div><p class="muted">${esc(d.note)}</p>
 ${events(d).map(v=>`<div class="event"><time>${esc(v.time)}</time> ${maps(v.name,v.map)}${v.url?link(v.url,'官網'):''}<p>${esc(v.desc)}</p><p class="${/休館|改期|取消/.test(v.tip)?'alert':'muted'}">${esc(v.tip)}</p></div>`).join('')}</article>`
 }
 function dayTabs(i,mode){
  return `<div class="days" aria-label="選擇日期">${keys.map((k,n)=>`<a href="#${mode}/${n}" class="${n===i?'on':''}" ${n===i?'aria-current="page"':''}><strong>1/${17+n}</strong> <span>週${'日一二三四五六'[n]}</span><small>${esc(data[k].title)}</small></a>`).join('')}</div>`
 }
 function timeline(d,i){
- const slot=(time,name,meal,icon)=>`<div class="slot"><div class="slot-time">${time}</div><div class="slot-main"><span class="slot-icon">${icon}</span><div><h3>${maps(name)}</h3><p>餐飲：${maps(meal)}</p></div></div><a class="pencil" href="#edit/${i}" aria-label="編輯${time}行程">✎</a></div>`
- const places=[...new Set([d.am,d.noon,d.pm,...events(d).map(e=>e.name)].filter(x=>x&&!['待定','—'].includes(x)))]
- const routes=places.map((p,n)=>`<li><span>${n+1}</span><div>${maps(p)}</div></li>`)
+ const slot=(time,name,meal,icon,nameMap,mealMap)=>`<div class="slot"><div class="slot-time">${time}</div><div class="slot-main"><span class="slot-icon">${icon}</span><div><h3>${maps(name,nameMap)}</h3><p>餐飲：${maps(meal,mealMap)}</p></div></div><a class="pencil" href="#edit/${i}" aria-label="編輯${time}行程">✎</a></div>`
  return `<section class="day-head"><div><b>DAY ${i+1}</b><h2>${esc(d.title)}</h2><a class="pencil" href="#edit/${i}" aria-label="編輯當日行程">✎</a></div><span>${date(i)}</span></section>
  <div class="detail-layout"><div class="panel timeline"><div class="panel-title"><h3>▤ 行程時間表</h3><a class="soft-button" href="#edit/${i}">＋ 編輯行程</a></div>
- ${slot('早上',d.am,d.breakfast,'☀')}${slot('中午',d.noon,d.lunch,'🍴')}${slot('晚上',d.pm,d.dinner,'☾')}
+ ${slot('早上',d.am,d.breakfast,'☀',d.amMap,d.breakfastMap)}${slot('中午',d.noon,d.lunch,'🍴',d.noonMap,d.lunchMap)}${slot('晚上',d.pm,d.dinner,'☾',d.pmMap,d.dinnerMap)}
  ${events(d).length?`<div class="event-list"><h3>景點及活動</h3>${events(d).map(v=>`<div class="event"><time>${esc(v.time||'待定')}</time> ${maps(v.name,v.map)} ${v.url?link(v.url,'官網'):''}<p>${esc(v.desc)}</p>${v.tip?`<p class="${/休館|改期|取消/.test(v.tip)?'alert':'muted'}">${esc(v.tip)}</p>`:''}</div>`).join('')}</div>`:''}</div>
- <aside><section class="panel route"><div class="panel-title"><h3>⌖ 當日路線</h3>${places.length?link('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('北海道 '+places[0]),'開啟地圖'):''}</div><p class="route-note">行程地點（按項開啟導航，並非確認駕駛次序）</p><ol>${routes.join('')}</ol></section>
- <section class="panel lodging"><h3>▣ 住宿</h3><p>${maps(d.hotel)}</p></section>${d.note?`<section class="panel lodging"><h3>備註</h3><p>${esc(d.note)}</p></section>`:''}</aside></div>`
+ <aside><section class="panel lodging"><h3>▣ 住宿</h3><p>${maps(d.hotel,d.hotelMap)}</p></section>${d.note?`<section class="panel lodging"><h3>備註</h3><p>${esc(d.note)}</p></section>`:''}</aside></div>`
 }
-const labels={title:'當日主題',hotel:'住宿',am:'早上',breakfast:'早餐',noon:'中午',lunch:'午餐',pm:'晚上',dinner:'晚餐',note:'備註',time:'集合時間（日本）',name:'景點或活動',desc:'安排／場次',tip:'提醒',map:'地圖連結',url:'官方連結'}
-function input(k,o){return `<label class="${k==='note'?'wide':''}">${labels[k]}<input name="${k}" maxlength="${['url','map'].includes(k)?1200:300}" ${['name','title'].includes(k)?'required':''} type="${k==='time'?'time':['url','map'].includes(k)?'url':'text'}" value="${esc(o[k])}"></label>`}
+const labels={title:'當日主題',hotel:'住宿',am:'早上',breakfast:'早餐',noon:'中午',lunch:'午餐',pm:'晚上',dinner:'晚餐',note:'備註',hotelMap:'住宿地圖連結',amMap:'早上目的地地圖連結',breakfastMap:'早餐地圖連結',noonMap:'中午目的地地圖連結',lunchMap:'午餐地圖連結',pmMap:'晚上目的地地圖連結',dinnerMap:'晚餐地圖連結',time:'集合時間（日本）',name:'景點或活動',desc:'安排／場次',tip:'提醒',map:'地圖連結',url:'官方連結'}
+const isLinkField=k=>k==='url'||k==='map'||k.endsWith('Map')
+function input(k,o){return `<label class="${['title','note'].includes(k)?'wide':''}">${labels[k]}<input name="${k}" maxlength="${isLinkField(k)?1200:300}" ${['name','title'].includes(k)?'required':''} type="${k==='time'?'time':isLinkField(k)?'url':'text'}" value="${esc(o[k])}"></label>`}
 function eventBlock(o){return `<fieldset><legend>活動</legend><div class="fields">${['name','time','desc','tip','map','url'].map(k=>input(k,o)).join('')}</div><button type="button" data-step="-1">上移 ↑</button><button type="button" data-step="1">下移 ↓</button><button type="button" class="danger" data-del>移除活動</button></fieldset>`}
-const fields=['title','hotel','am','breakfast','noon','lunch','pm','dinner','note']
+const fields=['title','hotel','hotelMap','am','amMap','breakfast','breakfastMap','noon','noonMap','lunch','lunchMap','pm','pmMap','dinner','dinnerMap','note']
 function form(i,d){
  base=d.rev
  box.innerHTML=`${dayTabs(i,"edit")}
 <div class="head"><h2>${date(i)}</h2><a href="#home/${i}">返回每日行程</a></div>
-<form id="editor" class="panel"><h3>路線、住宿及餐飲</h3><div class="fields">${fields.map(k=>input(k,d)).join('')}</div>
+<form id="editor" class="panel"><h3>目的地、住宿及餐飲</h3><p class="muted">地圖連結可留空；只會顯示已輸入的網址。</p><div class="fields">${fields.map(k=>input(k,d)).join('')}</div>
 <div class="head"><h3>景點及集合時間</h3><button type="button" id="add">＋ 新增活動</button></div>
 <div id="items">${events(d).map(eventBlock).join('')}</div>
 <div id="conflict"></div><div class="actions"><span class="muted" id="state">未有改動</span><button type="button" id="reset">還原</button><button class="primary" id="submit">儲存行程</button></div></form>`
@@ -59,7 +61,7 @@ function form(i,d){
  const day=Object.fromEntries(fields.map(k=>[k,f.elements.namedItem(k).value.trim()]))
  day.events=Array.from(items.children,el=>Object.fromEntries(Array.from(el.querySelectorAll('input'),a=>[a.name,a.value.trim()])))
  if(!day.title||day.events.some(v=>!v.name))return toast('請填寫主題及活動名稱')
- if(day.events.some(v=>[v.map,v.url].some(u=>u&&!/^https:\/\//i.test(u))))return toast('請用 https 網址')
+ if(fields.filter(isLinkField).some(k=>day[k]&&!/^https:\/\//i.test(day[k]))||day.events.some(v=>[v.map,v.url].some(u=>u&&!/^https:\/\//i.test(u))))return toast('請用 https 網址')
  if(day.events.length>40)return toast('每日最多 40 項活動')
  day.rev=base+1
  const k=keys[i]
