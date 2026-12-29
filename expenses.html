@@ -90,9 +90,9 @@
 <section class="stats" aria-label="旅程總覽"><div class="stat"><small>旅程總支出</small><strong><span>JPY</span><b id="totalJPY">0</b></strong><div class="sub" id="expenseCount">0 筆支出</div></div><div class="stat"><small>折合港幣</small><strong><span>HK$</span><b id="totalHKD">0.00</b></strong><div class="sub">按每筆支出的匯率換算</div></div><div class="stat"><small>全體人均支出</small><strong><span id="averageUnit">HK$</span><b id="average">0.00</b></strong><div class="sub" id="memberCount">加入旅伴開始計算</div></div></section>
 <div class="layout"><aside class="sidebar"><section class="card"><div class="head"><h2>01 &nbsp;同行旅伴</h2><span class="number" id="peopleCount">0 人</span></div><p class="intro">每筆支出可選擇參與分攤的旅伴；只由已勾選的人平均分攤。</p><form id="personForm" class="inline"><input id="personName" aria-label="旅伴姓名" placeholder="旅伴叫咩名？" maxlength="30" required><button type="submit">加入</button></form><div class="people" id="people"></div><p class="hint">有付款或分攤紀錄的旅伴，須先修改相關支出才可移除。</p></section>
 <section class="card"><div class="head"><h2 id="expenseTitle">02 &nbsp;記一筆支出</h2></div><form id="expenseForm" class="fields"><label>支出項目<input id="item" placeholder="例如：二世古滑雪通行證" maxlength="100" required></label><label>支出日期<input type="date" id="date" required></label><div class="pair"><label>金額 · JPY<input id="amount" type="number" min="1" max="1000000000" step="1" placeholder="0" required inputmode="numeric"></label><label>付款人<select id="payer" required><option value="">先加入旅伴</option></select></label></div><label>本筆匯率 · JPY 1 = HKD<input id="exchangeRate" type="number" min="0.000001" max="100" step="0.000001" value="0.05" required inputmode="decimal"><span class="smallsub">例如輸入 0.052，代表 JPY 1 = HKD 0.052。</span></label><fieldset class="participant-field"><legend>參與分攤的旅伴</legend><div class="toolbar"><button type="button" class="text" id="selectAll">全選</button><button type="button" class="text" id="selectNone">全部取消</button></div><div id="participants" class="participant-list"></div><p class="hint" id="participantSummary"></p></fieldset><p class="hint" style="margin:0">付款人可代其他人墊支，不一定要參與分攤。日圓以整數輸入。</p><button type="submit" class="full" id="saveExpense">＋ 加入支出</button><button type="button" id="cancelEdit" class="secondary" hidden>取消修改</button></form></section></aside>
-<div><section class="card"><div class="head currency-head"><h2>分帳結算</h2><div class="swap" role="group" aria-label="顯示幣別"><button type="button" id="showHKD" aria-pressed="true">港元 HKD</button><button type="button" id="showJPY" aria-pressed="false">日圓 JPY</button></div></div><div id="balances"></div><p class="hint" id="rounding">每筆按所填匯率換算至港幣一仙，再由該筆已選旅伴均分；尾數按旅伴加入次序分配。</p><div class="section-label" id="transferLabel">轉帳建議 · HKD</div><div id="transfers"></div><p class="hint" id="check"></p></section>
+<div><section class="card"><div class="head currency-head"><h2>分帳結算</h2><div class="swap" role="group" aria-label="顯示幣別"><button type="button" id="showHKD" aria-pressed="true">港元 HKD</button><button type="button" id="showJPY" aria-pressed="false">日圓 JPY</button></div></div><div id="balances"></div><p class="hint" id="rounding">每筆按匯率換算及均分，最終每人港元金額四捨五入至整數；為保持收支平衡，必要時將 1 元尾數按小數餘額分配。</p><div class="section-label" id="transferLabel">轉帳建議 · HKD</div><div id="transfers"></div><p class="hint" id="check"></p></section>
 <section class="card"><div class="head"><h2>支出明細</h2><span class="number" id="recordCount">0 筆</span></div><div id="expenses"></div></section>
-<section class="card"><div class="head"><h2>旅程資料</h2></div><div class="toolbar"><button id="export" class="secondary">匯出備份</button><button id="import" class="secondary">匯入備份</button><button id="print" class="secondary">列印結算</button></div><input id="file" type="file" accept="application/json,.json" hidden><p class="hint" id="storageNote">只有空白帳簿才可匯入舊版 JSON。建議定期匯出備份。</p><details><summary>分帳規則</summary><p class="hint">切換幣別只影響本機顯示。日圓按原額計算，港元按每筆支出自己的匯率換算，四捨五入至一仙，再由勾選的旅伴均分。尾數按旅伴加入次序每人多分一仙。已付減去應分攤額，正數代表應收，負數代表應付。付款人可以不參與分攤。新增旅伴不會改變已記錄支出的分攤名單。舊版資料匯入後，匯率沿用 0.05，分攤人為備份中的全部旅伴。</p></details></section></div></div>
+<section class="card"><div class="head"><h2>旅程資料</h2></div><div class="toolbar"><button id="export" class="secondary">匯出備份</button><button id="import" class="secondary">匯入備份</button><button id="print" class="secondary">列印結算</button></div><input id="file" type="file" accept="application/json,.json" hidden><p class="hint" id="storageNote">只有空白帳簿才可匯入舊版 JSON。建議定期匯出備份。</p><details><summary>分帳規則</summary><p class="hint">切換幣別只影響本機顯示。日圓按原額計算；港元按每筆支出自己的匯率換算至一仙，再由勾選的旅伴均分，最終每人金額以整數港元結算。必要時按小數餘額（相同則按旅伴加入次序）分配 1 元尾數，令已付總額和應分攤總額均與四捨五入後的總支出一致。已付減去應分攤額，正數代表應收，負數代表應付。付款人可以不參與分攤。新增旅伴不會改變已記錄支出的分攤名單。舊版資料匯入後，匯率沿用 0.05，分攤人為備份中的全部旅伴。</p></details></section></div></div>
 </div><footer><span>HOKKAIDO TRIP LEDGER &nbsp; / &nbsp; 好好玩，慢慢記。</span><span>雲端即時同步 · 每筆自訂匯率與分攤名單</span></footer></main><div id="status" role="status" aria-live="polite"></div>
 <dialog id="rateDialog" aria-labelledby="rateHeading">
 <form id="rateForm">
@@ -131,9 +131,18 @@ function validate(s){
  });
  return {version:2,people:s.people.map(p=>({id:p.id,name:p.name.trim()})),expenses};
 }
+// Allocate the rounded HKD total to whole-dollar member amounts, preserving balance.
+function roundMemberAmounts(rows,field,totalCents){
+ const target=Math.round(totalCents/100);
+ const ranked=rows.map((r,i)=>({r,i,whole:Math.floor(r[field]/100),remainder:r[field]%100}));
+ const extra=target-ranked.reduce((sum,x)=>sum+x.whole,0);
+ ranked.sort((a,b)=>b.remainder-a.remainder||a.i-b.i);
+ ranked.forEach((x,i)=>x.r[field]=x.whole+(i<extra?1:0));
+}
 function calculate(s,unit='HKD'){
  const rows=s.people.map(p=>({...p,paid:0,share:0,net:0})),byId=new Map(rows.map(p=>[p.id,p]));let totalYen=0,totalCents=0;
  for(const e of s.expenses){const cents=expenseCents(e);totalYen+=e.amount;totalCents+=cents;const amount=unit==='JPY'?e.amount:cents;byId.get(e.payer).paid+=amount;const selected=new Set(e.participants),participants=rows.filter(p=>selected.has(p.id));const base=Math.floor(amount/participants.length),remainder=amount%participants.length;participants.forEach((p,i)=>p.share+=base+(i<remainder?1:0));}
+ if(unit==='HKD'){roundMemberAmounts(rows,'paid',totalCents);roundMemberAmounts(rows,'share',totalCents);}
  rows.forEach(p=>p.net=p.paid-p.share);
  const debt=rows.filter(p=>p.net<0).map(p=>({...p,left:-p.net})),credit=rows.filter(p=>p.net>0).map(p=>({...p,left:p.net}));
  const transfers=[];let i=0,j=0;while(i<debt.length&&j<credit.length){const amount=Math.min(debt[i].left,credit[j].left);transfers.push({from:debt[i].id,to:credit[j].id,amount});debt[i].left-=amount;credit[j].left-=amount;if(!debt[i].left)i++;if(!credit[j].left)j++;}
@@ -293,11 +302,12 @@ function updateParticipantSummary(){const n=selectedParticipants().length;$('par
 const displayKey='hokkaido-ledger-view-currency';
 let currency='HKD', rateBefore=null;
 try{if(localStorage.getItem(displayKey)==='JPY')currency='JPY';}catch{}
-function displayMoney(amount){return currency==='HKD'?money(amount):yen(amount);}
+function displayMoney(amount){return yen(amount);}
 function portionText(e){
  const n=e.participants.length,amount=currency==='JPY'?e.amount:expenseCents(e);
+ if(currency==='HKD')return '約 HK$ '+yen(Math.round(amount/n/100));
  const low=Math.floor(amount/n),high=Math.ceil(amount/n);
- return (currency==='JPY'?'¥ ':'HK$ ')+displayMoney(low)+(low===high?'':'–'+displayMoney(high));
+ return '¥ '+displayMoney(low)+(low===high?'':'–'+displayMoney(high));
 }
 function setCurrency(code){
  currency=code;
@@ -356,10 +366,10 @@ function render(){
  $('showJPY').setAttribute('aria-pressed',String(isJPY));$('showHKD').setAttribute('aria-pressed',String(!isJPY));
  $('averageUnit').textContent=symbol;
  $('transferLabel').textContent=isJPY?'轉帳建議 · JPY（日圓參考）':'轉帳建議 · HKD（港元結算）';
- $('rounding').textContent=isJPY?'按每筆日圓原額均分至 1 日圓，餘數按旅伴加入次序分配。切換至 HKD 即可查看港元結算，只需結算一次。':'每筆按各自匯率換算至港幣一仙，再由已選旅伴均分。尾數按旅伴加入次序分配。';
+ $('rounding').textContent=isJPY?'按每筆日圓原額均分至 1 日圓，餘數按旅伴加入次序分配。切換至 HKD 即可查看港元結算，只需結算一次。':'每筆按各自匯率換算及均分，最終每人已付、應分攤及結算金額以整數港元計算。必要時按小數餘額分配 1 元尾數，確保收支相符。';
 
  const c=calculate(state,currency),n=state.people.length,byId=id=>state.people.find(p=>p.id===id)?.name||'',payer=$('payer').value;
- $('totalJPY').textContent=yen(c.totalYen);$('totalHKD').textContent=money(c.totalCents);$('average').textContent=displayMoney(n?Math.round((isJPY?c.totalYen:c.totalCents)/n):0);$('memberCount').textContent=n?`${n} 位旅伴 · 實際分攤請見下表`:'加入旅伴開始計算';$('peopleCount').textContent=n+' 人';$('expenseCount').textContent=state.expenses.length+' 筆支出';$('recordCount').textContent=state.expenses.length+' 筆';
+ $('totalJPY').textContent=yen(c.totalYen);$('totalHKD').textContent=money(c.totalCents);$('average').textContent=displayMoney(n?Math.round((isJPY?c.totalYen:c.totalCents/100)/n):0);$('memberCount').textContent=n?`${n} 位旅伴 · 實際分攤請見下表`:'加入旅伴開始計算';$('peopleCount').textContent=n+' 人';$('expenseCount').textContent=state.expenses.length+' 筆支出';$('recordCount').textContent=state.expenses.length+' 筆';
  $('people').innerHTML=state.people.map(p=>`<span class="chip">${esc(p.name)}<button type="button" class="text" data-remove-person="${esc(p.id)}" aria-label="移除 ${esc(p.name)}">×</button></span>`).join('');
  $('payer').innerHTML=n?state.people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join(''):'<option value="">先加入旅伴</option>';if(payer)$('payer').value=payer;$('saveExpense').disabled=!n;renderParticipants();
  $('balances').innerHTML=n?`<div class="tablebox"><table><thead><tr><th>旅伴</th><th class="money">已付</th><th class="money">應分攤</th><th class="money">結算淨額</th></tr></thead><tbody>${c.rows.map(p=>`<tr><td class="name">${esc(p.name)}</td><td class="money">${displayMoney(p.paid)}</td><td class="money">${displayMoney(p.share)}</td><td class="money ${p.net>0?'positive':p.net<0?'negative':''}">${p.net>0?'應收 ':p.net<0?'應付 ':''}${displayMoney(Math.abs(p.net))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><b>旅程由旅伴開始</b>先加入同行旅伴，再記低第一筆支出。</div>';
